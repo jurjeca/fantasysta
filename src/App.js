@@ -1,45 +1,107 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar } from 'recharts';
 import { TrendingUp, TrendingDown, Minus, Trophy, Target, Users, Settings, Play } from 'lucide-react';
 
 const FantasyBasketballDashboard = () => {
-  // Liga podatci - ovo bi trebalo doći iz tvog Python backend-a
-  const [leagueTeams] = useState([
-    { id: 1, name: "Moj Tim", owner: "Ja", players: [4563,3930,4152,4163,4244,4245,4246,4247,4390,4391,4469,4472,4487,4497,3704] },
-    { id: 2, name: "Thunder Dunks", owner: "Marko", players: [5352,6022,6014,5765,6404,4612,5185,5012,5432,6044,5826,6512,6559,5464] },
-    { id: 3, name: "Court Kings", owner: "Ana", players: [3704,4563,3930,4152,4163,4244,4245,4246,4247,4390] },
-    { id: 4, name: "Slam Squad", owner: "Petar", players: [4391,4469,4472,4487,4497,5352,6022,6014,5765,6404] },
-    { id: 5, name: "Hoop Dreams", owner: "Marija", players: [4612,5185,5012,5432,6044,5826,6512,6559,5464,3704] },
-    { id: 6, name: "Net Ninjas", owner: "Ivan", players: [4563,3930,4152,4163,4244,4245,4246,4247,4390,4391] },
-    { id: 7, name: "Dunk Dynasty", owner: "Luka", players: [4469,4472,4487,4497,5352,6022,6014,5765,6404,4612] },
-    { id: 8, name: "Ball Handlers", owner: "Tea", players: [5185,5012,5432,6044,5826,6512,6559,5464,3704,4563] }
-  ]);
+  // Liga podatci – dohvat iz Python backend-a
+  const [leagueTeams, setLeagueTeams] = useState([]);
+  const [teamsLoading, setTeamsLoading] = useState(true);
+  const [teamsError, setTeamsError] = useState(null);
+
+
+  const fetchLeagueTeams = async () => {
+    try {
+      setTeamsLoading(true);
+      setTeamsError(null);
+      const res = await fetch("http://127.0.0.1:8000/league-teams");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      // Očekivani format iz backend-a: [{id, name, ...}] — frontend koristi samo id i name
+      const mapped = (Array.isArray(data) ? data : []).map(t => ({ id: t.id, name: t.name, players: [] }));
+      setLeagueTeams(mapped);
+    } catch (e) {
+      console.error("Neuspješan dohvat liga timova:", e);
+      setTeamsError("Neuspješan dohvat liga timova. Pokušaj ponovno.");
+      // Bez hardcodiranja: prikaži praznu listu i poruku o grešci
+      setLeagueTeams([]);
+    } finally {
+      setTeamsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLeagueTeams();
+  }, []);
 
   const [selectedMyTeam, setSelectedMyTeam] = useState(null);
   const [selectedOpponent, setSelectedOpponent] = useState(null);
   const [showAnalysis, setShowAnalysis] = useState(false);
+  const [statsData, setStatsData] = useState(null);
+  const [analyzeLoading, setAnalyzeLoading] = useState(false);
+  const [analyzeError, setAnalyzeError] = useState(null);
 
-  // Mock function - ovo bi trebalo pozivati tvoj Python backend
-  const getTeamStats = (teamId) => {
-    // Simulacija različitih statistika za različite timove
-    const mockStats = {
-      1: { '3PTM': 2.85, 'PTS': 22.4, 'REB': 8.2, 'AST': 5.8, 'ST': 1.2, 'BLK': 1.0, 'TO': 2.8, 'FG%': 0.478, 'FT%': 0.825 },
-      2: { '3PTM': 2.2, 'PTS': 21.1, 'REB': 9.1, 'AST': 6.2, 'ST': 1.1, 'BLK': 0.8, 'TO': 3.2, 'FG%': 0.465, 'FT%': 0.798 },
-      3: { '3PTM': 3.1, 'PTS': 24.2, 'REB': 7.8, 'AST': 5.5, 'ST': 1.3, 'BLK': 1.2, 'TO': 2.9, 'FG%': 0.485, 'FT%': 0.815 },
-      4: { '3PTM': 2.5, 'PTS': 20.8, 'REB': 8.9, 'AST': 6.0, 'ST': 1.0, 'BLK': 0.9, 'TO': 3.1, 'FG%': 0.455, 'FT%': 0.785 },
-      5: { '3PTM': 2.7, 'PTS': 21.8, 'REB': 8.5, 'AST': 5.9, 'ST': 1.15, 'BLK': 1.1, 'TO': 2.95, 'FG%': 0.472, 'FT%': 0.808 },
-      6: { '3PTM': 2.3, 'PTS': 20.5, 'REB': 9.3, 'AST': 6.1, 'ST': 1.05, 'BLK': 0.85, 'TO': 3.0, 'FG%': 0.468, 'FT%': 0.792 },
-      7: { '3PTM': 2.9, 'PTS': 23.1, 'REB': 7.9, 'AST': 5.7, 'ST': 1.25, 'BLK': 1.15, 'TO': 2.85, 'FG%': 0.481, 'FT%': 0.821 },
-      8: { '3PTM': 2.4, 'PTS': 21.3, 'REB': 8.7, 'AST': 6.3, 'ST': 1.08, 'BLK': 0.92, 'TO': 3.15, 'FG%': 0.461, 'FT%': 0.789 }
-    };
-    return mockStats[teamId] || mockStats[1];
-  };
 
-  const handleAnalyze = () => {
-    if (selectedMyTeam && selectedOpponent) {
-      setShowAnalysis(true);
+  const fetchComparison = async (teamA, teamB) => {
+    try {
+      const response = await fetch("http://127.0.0.1:8000/compare-teams-by-team-id", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          teamAId: teamA.id,
+          teamBId: teamB.id
+        }),
+      });
+      const data = await response.json();
+      return data;
+    } catch (err) {
+      console.error("Greška pri dohvaćanju podataka:", err);
+      return null;
     }
   };
+
+
+    const handleAnalyze = async () => {
+        if (selectedMyTeam && selectedOpponent) {
+            setAnalyzeError(null);
+            setAnalyzeLoading(true);
+            setStatsData(null);
+            try {
+                const data = await fetchComparison(selectedMyTeam, selectedOpponent);
+                if (data) {
+                    // Update selected teams with returned player data
+                    const updatedMy = {
+                        ...selectedMyTeam,
+                        players: data.teamAPlayers || [],
+                        roster: data.teamARoster || []
+                    };
+                    const updatedOpp = {
+                        ...selectedOpponent,
+                        players: data.teamBPlayers || [],
+                        roster: data.teamBRoster || []
+                    };
+
+                    setSelectedMyTeam(updatedMy);
+                    setSelectedOpponent(updatedOpp);
+
+                    // Update league teams with roster data
+                    setLeagueTeams(prev => prev.map(t =>
+                        t.id === updatedMy.id ? updatedMy :
+                            (t.id === updatedOpp.id ? updatedOpp : t)
+                    ));
+
+                    setStatsData({
+                        myTeam: data.teamA,
+                        opponent: data.teamB,
+                    });
+                    setShowAnalysis(true);
+                }
+            } catch (e) {
+                setAnalyzeError("Neuspjela analiza. Provjeri backend servise i pokušaj ponovno.");
+            } finally {
+                setAnalyzeLoading(false);
+            }
+        }
+    };
 
   const resetSelection = () => {
     setSelectedMyTeam(null);
@@ -57,6 +119,20 @@ const FantasyBasketballDashboard = () => {
               <h1 className="text-4xl font-bold text-gray-900 mb-2 flex items-center justify-center gap-3">
                 Odaberi 2 ekipe za usporedbu
               </h1>
+              {teamsLoading && (
+                <div className="mt-2 text-sm text-gray-600">Učitavanje timova...</div>
+              )}
+              {teamsError && (
+                <div className="mt-3 inline-flex items-center gap-3 bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-2">
+                  <span>{teamsError}</span>
+                  <button
+                    onClick={fetchLeagueTeams}
+                    className="ml-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold py-1 px-3 rounded"
+                  >
+                    Pokušaj ponovno
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Team Selection */}
@@ -78,10 +154,6 @@ const FantasyBasketballDashboard = () => {
                           }`}
                       >
                         <div className="font-semibold text-lg">{team.name}</div>
-                        <div className="text-sm text-gray-600">Owner: {team.owner}</div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          {team.players.length} igrača
-                        </div>
                       </div>
                   ))}
                 </div>
@@ -106,10 +178,6 @@ const FantasyBasketballDashboard = () => {
                               }`}
                           >
                             <div className="font-semibold text-lg">{team.name}</div>
-                            <div className="text-sm text-gray-600">Owner: {team.owner}</div>
-                            <div className="text-xs text-gray-500 mt-1">
-                              {team.players.length} igrača
-                            </div>
                           </div>
                       ))}
                 </div>
@@ -124,20 +192,21 @@ const FantasyBasketballDashboard = () => {
                     <div className="flex items-center justify-center gap-6 mb-6">
                       <div className="text-center">
                         <div className="text-lg font-semibold text-green-600">{selectedMyTeam.name}</div>
-                        <div className="text-sm text-gray-600">{selectedMyTeam.owner}</div>
                       </div>
                       <div className="text-3xl">vs</div>
                       <div className="text-center">
                         <div className="text-lg font-semibold text-red-600">{selectedOpponent.name}</div>
-                        <div className="text-sm text-gray-600">{selectedOpponent.owner}</div>
                       </div>
                     </div>
                     <button
                         onClick={handleAnalyze}
-                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition-colors duration-200 flex items-center gap-2 mx-auto"
+                        disabled={!selectedMyTeam || !selectedOpponent || analyzeLoading}
+                        className={`${(!selectedMyTeam || !selectedOpponent || analyzeLoading)
+                          ? 'bg-gray-300 cursor-not-allowed'
+                          : 'bg-blue-600 hover:bg-blue-700'} text-white font-bold py-3 px-8 rounded-lg transition-colors duration-200 flex items-center gap-2 mx-auto`}
                     >
                       <Play className="w-5 h-5" />
-                      Analiziraj Matchup
+                      {analyzeLoading ? 'Analiziram...' : 'Analiziraj Matchup'}
                     </button>
                   </div>
               )}
@@ -159,11 +228,15 @@ const FantasyBasketballDashboard = () => {
     );
   }
 
-  // Analiza - postojeći kod s podacima odabranih timova
-  const statsData = {
-    myTeam: getTeamStats(selectedMyTeam.id),
-    opponent: getTeamStats(selectedOpponent.id)
-  };
+
+
+  if (!statsData) {
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-100">
+          <p className="text-lg text-gray-700">Učitavanje podataka...</p>
+        </div>
+    );
+  }
 
   // Postojeći kod za analizu...
   const getComparisonData = () => {
@@ -255,6 +328,14 @@ const FantasyBasketballDashboard = () => {
   const winCount = comparisonData.filter(item => item.status === 'winning').length;
   const loseCount = comparisonData.filter(item => item.status === 'losing').length;
   const tieCount = comparisonData.filter(item => item.status === 'tie').length;
+
+  // Rosters display helpers
+    const teamAHasRoster = Array.isArray(selectedMyTeam?.roster) && selectedMyTeam.roster.length > 0;
+    const teamBHasRoster = Array.isArray(selectedOpponent?.roster) && selectedOpponent.roster.length > 0;
+
+
+    const displayRosterA = selectedMyTeam?.roster || [];
+    const displayRosterB = selectedOpponent?.roster || [];
 
   return (
       <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-6">
@@ -400,6 +481,41 @@ const FantasyBasketballDashboard = () => {
               </ResponsiveContainer>
             </div>
           </div>
+
+            {/* Rosteri timova */}
+            <div className="mt-8 bg-white rounded-xl shadow-lg p-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">Rosteri timova</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 className="text-lg font-semibold text-green-700 mb-3">{selectedMyTeam.name}</h3>
+                        {!teamAHasRoster && (
+                            <p className="text-xs text-gray-500 mb-2">Prikazani su izmišljeni podaci (mock) dok ne dobijemo stvarni roster.</p>
+                        )}
+                        <ul className="space-y-2">
+                            {displayRosterA.map(p => (
+                                <li key={`A-${p.id}-${p.name}`} className="flex items-center justify-between px-3 py-2 bg-green-50 border border-green-100 rounded">
+                                    <span className="font-medium">{p.name} (#{p.number})</span>
+                                    <span className="text-xs text-green-700">{p.position} - {p.team}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 className="text-lg font-semibold text-red-700 mb-3">{selectedOpponent.name}</h3>
+                        {!teamBHasRoster && (
+                            <p className="text-xs text-gray-500 mb-2">Prikazani su izmišljeni podaci (mock) dok ne dobijemo stvarni roster.</p>
+                        )}
+                        <ul className="space-y-2">
+                            {displayRosterB.map(p => (
+                                <li key={`B-${p.id}-${p.name}`} className="flex items-center justify-between px-3 py-2 bg-red-50 border border-red-100 rounded">
+                                    <span className="font-medium">{p.name} (#{p.number})</span>
+                                    <span className="text-xs text-red-700">{p.position} - {p.team}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
+            </div>
 
           {/* Footer info */}
           <div className="mt-8 bg-white rounded-xl shadow-lg p-6">
